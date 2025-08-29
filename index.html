@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Uriyadi Direction Helper</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#007bff">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f2f2f2;
+      padding: 30px;
+    }
+    h1 {
+      color: #333;
+    }
+    #status {
+      margin: 20px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+    button {
+      padding: 10px 20px;
+      margin: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #007bff;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:active {
+      background: #0056b3;
+    }
+  </style>
+</head>
+<body>
+  <h1>Uriyadi Direction Helper 🎯</h1>
+  <p>Set target direction before blindfolding.<br>
+     Phone will vibrate if you go off course.</p>
+
+  <button id="setTarget">Set Target Direction</button>
+  <div id="status">No target set</div>
+
+  <script>
+    let targetDirection = null;
+    const tolerance = 15;
+
+    function vibrate(pattern) {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    }
+
+    window.addEventListener("deviceorientationabsolute", handleOrientation, true);
+    window.addEventListener("deviceorientation", handleOrientation, true);
+
+    function handleOrientation(event) {
+      let heading = event.alpha;
+      if (heading == null) {
+        document.getElementById("status").textContent = "Compass not supported";
+        return;
+      }
+      heading = 360 - heading;
+
+      if (targetDirection !== null) {
+        let diff = heading - targetDirection;
+        diff = (diff + 540) % 360 - 180;
+
+        if (Math.abs(diff) <= tolerance) {
+          document.getElementById("status").textContent =
+            `✅ Aligned! Heading: ${Math.round(heading)}°`;
+          vibrate([100]);
+        } else if (diff > 0) {
+          document.getElementById("status").textContent =
+            `↘️ Too Right! Heading: ${Math.round(heading)}°`;
+          vibrate([200, 100, 200]);
+        } else {
+          document.getElementById("status").textContent =
+            `↙️ Too Left! Heading: ${Math.round(heading)}°`;
+          vibrate([400]);
+        }
+      } else {
+        document.getElementById("status").textContent =
+          `Current Heading: ${Math.round(heading)}° (set target first)`;
+      }
+    }
+
+    document.getElementById("setTarget").addEventListener("click", () => {
+      window.addEventListener("deviceorientation", function setTarget(event) {
+        if (event.alpha != null) {
+          targetDirection = 360 - event.alpha;
+          document.getElementById("status").textContent =
+            `🎯 Target set at ${Math.round(targetDirection)}°`;
+          window.removeEventListener("deviceorientation", setTarget);
+        }
+      });
+    });
+
+    // Register service worker
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("service-worker.js")
+        .then(() => console.log("Service Worker Registered"));
+    }
+  </script>
+</body>
+</html>
